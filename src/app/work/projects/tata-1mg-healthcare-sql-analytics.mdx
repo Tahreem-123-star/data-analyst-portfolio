@@ -1,0 +1,134 @@
+---
+title: "Tata 1mg Healthcare SQL Analytics"
+publishedAt: "2026-07-15"
+summary: "Queried a 9-table MySQL 8.0+ healthcare e-commerce database (~30K orders) with CTEs, joins, TIMESTAMPDIFF, LAG(), DENSE_RANK(), and self-joins to diagnose SLA bottlenecks, regional flu surges, and generic medicine savings."
+related:
+  - "sql-window-functions-in-healthcare-analytics"
+  - "why-raw-averages-lie-in-global-dashboards"
+images:
+  - "/images/projects/tata-1mg/cover.jpg"
+team:
+  - name: "Mohammed Tahirim Mulla"
+    role: "Data Analyst"
+    avatar: "/images/avatar.jpg"
+    linkedIn: "https://www.linkedin.com/in/mohammed-tahirim-mulla"
+---
+
+## Overview
+
+Analyzed a multi-table **MySQL 8.0+ healthcare e-commerce database** (`tata1mg_db`) spanning Pharmacy, Diagnostics, and Consultations to answer 8 cross-functional stakeholder questions across operations, supply chain, category management, and marketing.
+
+<MetricGrid items={[
+  { label: "Total Orders", value: "29,998", note: "64.7K order line items" },
+  { label: "Lab Bookings", value: "11.6K", note: "6,000 tele-consults" },
+  { label: "Oct 2026 Revenue", value: "₹18.97L", note: "1,658 delivered · ₹1,144 AOV" },
+  { label: "Generic Savings", value: "₹7.78L", note: "Top 5 categories switched" }
+]} />
+
+## Relational Schema & Business Rules
+
+Nine linked tables cover **5,000 customers**, **15 cities** (10 Express-enabled, 5 Standard), **116 products**, **20 diagnostic tests**, and **63 phlebotomists**. Revenue calculations strictly obey fulfillment rules:
+
+- **Pharmacy revenue:** only `order_status = 'Delivered'`
+- **Diagnostics revenue:** only `collection_status = 'Collected'`
+- **Consult revenue:** only `consult_status = 'Completed'`
+- **Order vs Lab city join paths:** `orders → customers → cities`, whereas diagnostics join through `lab_bookings → phlebotomists → cities`.
+
+## Top Order Volume Cities
+
+Using `SUM(COUNT(*)) OVER ()` isolates warehouse concentration immediately: **Delhi, Bengaluru, and Mumbai** drive roughly **45%** of total pharmacy order volume.
+
+<BarChartCard
+  title="Top 5 Cities by Order Share"
+  subtitle="Share of 29,998 total pharmacy orders across 15 operating cities"
+  items={[
+    { label: "Delhi", value: 16.74, display: "5,022 · 16.7%", highlight: true },
+    { label: "Bengaluru", value: 15.0, display: "4,501 · 15.0%", highlight: true },
+    { label: "Mumbai", value: 13.1, display: "3,929 · 13.1%", highlight: true },
+    { label: "Hyderabad", value: 8.17, display: "2,451 · 8.2%" },
+    { label: "Pune", value: 7.02, display: "2,105 · 7.0%" }
+  ]}
+/>
+
+## Express 60-Minute SLA Breach Diagnosis
+
+Using a CTE with `TIMESTAMPDIFF(MINUTE, order_datetime, delivered_datetime)` revealed that express delivery delays were **not** a national failure—**Pune breached the 60-minute SLA 3.5× more often than peer cities**.
+
+```sql
+WITH express AS (
+  SELECT c.city_name,
+         TIMESTAMPDIFF(
+           MINUTE,
+           o.order_datetime,
+           o.delivered_datetime
+         ) AS mins
+  FROM orders o
+  JOIN customers cu ON cu.customer_id = o.customer_id
+  JOIN cities c ON c.city_id = cu.city_id
+  WHERE o.delivery_type = 'Express'
+    AND o.delivered_datetime IS NOT NULL
+)
+SELECT city_name,
+       COUNT(*) AS express_orders,
+       SUM(mins > 60) AS breached,
+       ROUND(100 * SUM(mins > 60) / COUNT(*), 2) AS breach_pct
+FROM express
+GROUP BY city_name
+ORDER BY breach_pct DESC;
+```
+
+<BarChartCard
+  title="Express Delivery SLA Breach Rate (>60 min)"
+  subtitle="Pune shows a localized 28.22% breach rate versus ~8% in peer metro cities"
+  items={[
+    { label: "Pune", value: 28.22, display: "28.22%", note: "723 orders", highlight: true },
+    { label: "Delhi", value: 8.13, display: "8.13%" },
+    { label: "Gurugram", value: 8.05, display: "8.05%" },
+    { label: "Mumbai", value: 7.97, display: "7.97%" },
+    { label: "Chennai", value: 7.56, display: "7.56%" }
+  ]}
+/>
+
+## Regional Flu Spike & Sequential Dengue Wave
+
+Comparing fulfilled `Fever & Cold` sales on delivered orders (Sep–Oct 2026 vs Sep–Oct 2025) pinpointed a sharp regional surge centered in **North India** (revenue nearly doubled from `₹38,345` to `₹76,098`).
+
+<BarChartCard
+  title="YoY Fever & Cold Sales Growth by Region"
+  subtitle="Sep–Oct 2026 vs Sep–Oct 2025 · Fulfilled items on delivered orders"
+  items={[
+    { label: "North", value: 98.5, display: "+98.5%", note: "₹38.3K → ₹76.1K", highlight: true },
+    { label: "Central", value: 46.4, display: "+46.4%" },
+    { label: "West", value: 44.1, display: "+44.1%" },
+    { label: "South", value: 29.9, display: "+29.9%" },
+    { label: "East", value: 24.5, display: "+24.5%" }
+  ]}
+/>
+
+Chaining CTEs with `YEARWEEK(b.booking_datetime, 3)` and `LAG()` over diagnostic `Fever Panel` bookings uncovered a **week-by-week geographic wave** moving across North India:
+
+- **Week 38 — Delhi:** `5 → 25` bookings (`+400.0%` WoW)
+- **Weeks 39–40 — Jaipur:** `3 → 17` (`+466.7%`), then `17 → 27` (`+58.8%`)
+- **Weeks 40–41 — Lucknow:** `1 → 15` (`+1400.0%`), then `15 → 24` (`+60.0%`)
+
+This aligned directly with Sep–Oct out-of-stock alerts in Delhi (`Hydrolyte ORS`: 23 affected orders, `Koflin DX Syrup`: 18, `Feverol 650`: 17) and Gurugram (`Feverol 650`: 11), proving supply chain and phlebotomist capacity can be staged ahead of the wave.
+
+## Generic Medicine Substitution Savings (Self-Join)
+
+By joining `order_items` to `products` twice—once for the fulfilled item and via `LEFT JOIN` on `substituted_from_product_id` for the original branded medicine—the analysis quantified **₹7,77,909 in customer savings** across the top 5 categories (~1 in 6 fulfilled items switched):
+
+<BarChartCard
+  title="Customer Savings from Generic Substitutions"
+  subtitle="Top 5 therapy categories · Share of fulfilled items switched to lower-cost generics"
+  items={[
+    { label: "Diabetes", value: 275292, display: "₹2,75,292 · 17.7%", highlight: true },
+    { label: "Digestive", value: 136323, display: "₹1,36,323 · 18.3%" },
+    { label: "Cardiac", value: 134352, display: "₹1,34,352 · 18.6%" },
+    { label: "Pain Relief", value: 133134, display: "₹1,33,134 · 17.9%" },
+    { label: "Fever & Cold", value: 98808, display: "₹98,808 · 14.9%" }
+  ]}
+/>
+
+## Ranking Without Dropping Ties
+
+For diagnostic operations, `DENSE_RANK() OVER (PARTITION BY city_name ORDER BY collected DESC)` identified the top 3 phlebotomists per city while preserving ties (e.g., Delhi had two phlebotomists tied at `#2` with `239` collections—`ROW_NUMBER()` would silently drop one, and `RANK()` would push `#3` to rank `4`).

@@ -1,0 +1,72 @@
+---
+title: "SQL Window Functions in Healthcare Analytics"
+subtitle: "Practical notes on SUM() OVER(), LAG(), and DENSE_RANK() from the Tata 1mg case study"
+summary: "Why window functions let analysts compute city share, track week-over-week disease surges, and handle ranking ties without losing rows."
+image: "/images/projects/tata-1mg/cover.jpg"
+publishedAt: "2026-07-22"
+tag: "SQL"
+---
+
+Window functions are often the moment SQL clicks from simple reporting into real analytical thinking. Unlike `GROUP BY`, they compute aggregates, comparisons, and ranks **without collapsing rows**—keeping the detail you need for stakeholder decisions.
+
+Here are three patterns used directly in my [Tata 1mg Healthcare SQL Analytics](/work/tata-1mg-healthcare-sql-analytics) case study.
+
+## 1. Percentage Share with `SUM() OVER ()`
+
+To plan warehouse capacity across 15 cities, Operations needed both absolute order counts and each city's share of total volume in a single pass:
+
+```sql
+SELECT c.city_name,
+       COUNT(*) AS orders,
+       ROUND(100 * COUNT(*) / SUM(COUNT(*)) OVER (), 2) AS pct_share
+FROM orders o
+JOIN customers cu ON cu.customer_id = o.customer_id
+JOIN cities c ON c.city_id = cu.city_id
+GROUP BY c.city_name
+ORDER BY orders DESC
+LIMIT 10;
+```
+
+Delhi (`16.74%`), Bengaluru (`15.00%`), and Mumbai (`13.10%`) immediately stood out as **~45% of order volume**.
+
+## 2. Week-over-Week Surge Detection with `LAG()`
+
+To spot regional diagnostic demand waves, chaining two CTEs with `YEARWEEK()` and `LAG()` compares every city's weekly `Fever Panel` bookings against its own prior week:
+
+```sql
+WITH weekly AS (
+  SELECT c.city_name,
+         YEARWEEK(b.booking_datetime, 3) AS yr_wk,
+         COUNT(*) AS bookings
+  FROM lab_bookings b
+  JOIN lab_tests t ON t.test_id = b.test_id
+  JOIN phlebotomists ph ON ph.phlebotomist_id = b.phlebotomist_id
+  JOIN cities c ON c.city_id = ph.city_id
+  WHERE t.test_category = 'Fever Panel'
+    AND b.booking_datetime >= '2026-08-01'
+  GROUP BY c.city_name, yr_wk
+),
+wow AS (
+  SELECT *,
+         LAG(bookings) OVER (PARTITION BY city_name ORDER BY yr_wk) AS prev_week
+  FROM weekly
+)
+SELECT city_name, yr_wk, prev_week, bookings,
+       ROUND(100 * (bookings - prev_week) / prev_week, 1) AS wow_growth_pct
+FROM wow
+WHERE bookings >= 15
+  AND (bookings - prev_week) / prev_week > 0.5
+ORDER BY yr_wk, city_name;
+```
+
+That exposed a sequential North India wave moving **Delhi (Wk 38) → Jaipur (Wk 39–40) → Lucknow (Wk 40–41)**—actionable enough to reposition phlebotomists and stock ahead of demand.
+
+## 3. Keeping Ties Fair with `DENSE_RANK()`
+
+When ranking the top 3 phlebotomists per city by collected bookings, Delhi had two employees tied at `#2` (`239` collections each):
+
+- `ROW_NUMBER()` arbitrarily breaks the tie and hides one deserving employee.
+- `RANK()` skips rank `3`, pushing the next person down to `#4` and filtering them out.
+- **`DENSE_RANK()`** keeps both `#2` employees *and* includes `#3` cleanly (`#1, #2, #2, #3`).
+
+Choosing the right window function isn't syntax trivia—it protects the fairness and accuracy of business decisions.

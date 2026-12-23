@@ -1,0 +1,128 @@
+---
+title: "Customer Shopping Behavior Analysis"
+publishedAt: "2026-06-10"
+summary: "End-to-end retail analytics pipeline cleaning 3,900 customer records in Python (Pandas), segmenting and ranking products in SQL (CTEs & window functions), and visualizing KPIs in Power BI."
+related:
+  - "building-end-to-end-data-pipelines-python-sql-powerbi"
+  - "why-raw-averages-lie-in-global-dashboards"
+images:
+  - "/images/projects/customer-shopping/cover.jpg"
+team:
+  - name: "Mohammed Tahirim Mulla"
+    role: "Data Analyst"
+    avatar: "/images/avatar.jpg"
+    linkedIn: "https://www.linkedin.com/in/mohammed-tahirim-mulla"
+---
+
+## Overview
+
+Engineered a complete **Python → SQL → Power BI** analytics workflow on **3,900 retail customer transactions (18 attributes)** to evaluate revenue drivers, loyalty tiers, subscription conversion gaps, discount dependency, and shipping preferences.
+
+<MetricGrid items={[
+  { label: "Retail Records", value: "3,900", note: "37 nulls imputed" },
+  { label: "Avg Purchase", value: "$59.76", note: "Express $60.48 vs Std $58.46" },
+  { label: "Avg Rating", value: "3.75 / 5", note: "Gloves highest at 3.86" },
+  { label: "Subscribed", value: "27%", note: "1,053 of 3,900 buyers" }
+]} />
+
+## Step 1 — Data Cleaning & Feature Engineering in Python
+
+Missing values (`37` nulls in `Review Rating`) were imputed using **category-wise median** rather than a global average so rating distributions stayed honest within each product group. Two analytical features were engineered before dropping redundant `promo_code_used` (identical across all 3,900 rows to `discount_applied`) and loading into PostgreSQL via SQLAlchemy:
+
+```python
+# Category-wise median imputation for 37 missing review ratings
+df['Review Rating'] = (
+    df.groupby('Category')['Review Rating']
+      .transform(lambda x: x.fillna(x.median()))
+)
+
+# Standardize column names to snake_case
+df.columns = df.columns.str.lower().str.replace(' ', '_')
+df = df.rename(columns={'purchase_amount_(usd)': 'purchase_amount'})
+
+# Feature engineering: equal-frequency age buckets & numeric cadence
+df['age_group'] = pd.qcut(
+    df['age'], q=4,
+    labels=['Young Adult', 'Adult', 'Middle-aged', 'Senior']
+)
+frequency_mapping = {
+    'Fortnightly': 14, 'Weekly': 7, 'Monthly': 30, 'Quarterly': 90,
+    'Bi-Weekly': 14, 'Annually': 365, 'Every 3 Months': 90
+}
+df['purchase_frequency_days'] = df['frequency_of_purchases'].map(frequency_mapping)
+
+# Remove redundant column verified identical to discount_applied
+df = df.drop('promo_code_used', axis=1)
+```
+
+## Step 2 — Customer Segmentation & Ranking in SQL
+
+Using CTEs, `CASE` logic, subqueries, and `ROW_NUMBER()` partitioned by category, ten business questions were answered directly against the cleaned SQL table:
+
+<StackedShareBar
+  title="Customer Loyalty Segmentation"
+  subtitle="Classified using previous purchase count (New: 1, Returning: 2–10, Loyal: >10)"
+  segments={[
+    { label: "Loyal (>10)", value: 3116, display: "3,116 · 79.9%", tone: "brand" },
+    { label: "Returning (2–10)", value: 701, display: "701 · 18.0%", tone: "neutral" },
+    { label: "New (1)", value: 83, display: "83 · 2.1%", tone: "muted" }
+  ]}
+/>
+
+```sql
+WITH customer_tiers AS (
+  SELECT customer_id,
+         CASE
+           WHEN previous_purchases = 1 THEN 'New'
+           WHEN previous_purchases BETWEEN 2 AND 10 THEN 'Returning'
+           ELSE 'Loyal'
+         END AS segment
+  FROM customer
+)
+SELECT segment,
+       COUNT(*) AS customer_count,
+       ROUND(100.0 * COUNT(*) / SUM(COUNT(*)) OVER (), 1) AS share_pct
+FROM customer_tiers
+GROUP BY segment
+ORDER BY customer_count DESC;
+```
+
+## Key Verified Findings
+
+<BarChartCard
+  title="Revenue Contribution by Age Group"
+  subtitle="Young Adult shoppers lead total spend across the four quantile brackets"
+  items={[
+    { label: "Young Adult", value: 62143, display: "$62,143", highlight: true },
+    { label: "Middle-aged", value: 59197, display: "$59,197" },
+    { label: "Adult", value: 55978, display: "$55,978" },
+    { label: "Senior", value: 55763, display: "$55,763" }
+  ]}
+/>
+
+- **Revenue by gender:** Male customers generated **$157,890** vs **$75,191** for Female (~2.1×).
+- **Subscription opportunity:** Subscribed buyers (`1,053`, `$62,645` revenue, `$59.49` avg) spend almost the same per order as non-subscribers (`2,847`, `$170,436`, `$59.87` avg). Crucially, **2,518 repeat buyers (`>5` prior purchases) are still unsubscribed**—the single clearest retention lever.
+- **Top-rated products:** Gloves (`3.86`), Sandals (`3.84`), Boots (`3.82`), Hat (`3.80`), Skirt (`3.78`).
+- **Top-3 products per category** via `ROW_NUMBER()`: Accessories (*Jewelry 171, Sunglasses 161, Belt 161*), Clothing (*Blouse 171, Pants 171, Shirt 169*), Footwear (*Sandals 160, Shoes 150, Sneakers 145*), Outerwear (*Jacket 163, Coat 161*).
+
+<BarChartCard
+  title="Most Discount-Dependent Products"
+  subtitle="Share of transactions sold with a discount applied — margin review candidates"
+  items={[
+    { label: "Hat", value: 50.0, display: "50.00%", highlight: true },
+    { label: "Sneakers", value: 49.66, display: "49.66%", highlight: true },
+    { label: "Coat", value: 49.07, display: "49.07%" },
+    { label: "Sweater", value: 48.17, display: "48.17%" },
+    { label: "Pants", value: 47.37, display: "47.37%" }
+  ]}
+/>
+
+## Power BI Dashboard & Recommendations
+
+The Power BI report connects straight to the SQL table with 3 KPI cards, 4 interactive slicers (*Subscription Status, Gender, Category, Shipping Type*), a subscription donut chart (`27%` Yes / `73%` No), and category/age-group revenue views.
+
+1. **Convert repeat non-subscribers:** Target the `2,518` repeat buyers with member perks to grow recurring revenue.
+2. **Audit discount margins:** Half of all Hat and Sneakers purchases rely on discounts—test tighter promo thresholds.
+3. **Spotlight proven winners:** Lead seasonal campaigns with top-rated items (*Gloves, Sandals, Boots*) and high-volume staples (*Blouse, Jewelry, Pants*).
+4. **Tiered onboarding for New/Returning cohorts:** Move `701` Returning and `83` New shoppers toward the Loyal tier.
+5. **Prioritize Young Adults & Express Shipping:** Double down on the highest-revenue age band (`$62.1K`) and higher-ticket Express orders (`$60.48` vs `$58.46` Standard).

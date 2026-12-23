@@ -1,0 +1,37 @@
+---
+title: "Smart Lab Assistant Library"
+publishedAt: "2026-01-15"
+summary: "IoT lab safety monitoring system streaming real-time MQ-2 gas sensor alerts to Blynk Cloud, paired with a multilingual OpenAI API voice assistant in English, Hindi, and Marathi."
+related:
+  - "building-end-to-end-data-pipelines-python-sql-powerbi"
+images:
+  - "/images/projects/smart-lab-assistant/cover.jpg"
+team:
+  - name: "Mohammed Tahirim Mulla"
+    role: "Developer & Data Analyst"
+    avatar: "/images/avatar.jpg"
+    linkedIn: "https://www.linkedin.com/in/mohammed-tahirim-mulla"
+---
+
+## Overview
+
+Built as an applied **Electronics, IoT, and AI** engineering project combining real-time sensor telemetry with conversational safety guidance for college laboratories.
+
+The system continuously monitors air quality using an **MQ-2 gas sensor** and streams hazard alerts to **Blynk Cloud**, while a **Python-based multilingual voice assistant** powered by the **OpenAI API** answers lab queries and standard operating procedure (SOP) instructions in **English, Hindi, and Marathi**.
+
+## Architecture
+
+- **Edge Telemetry Node (ESP8266 + MQ-2):** Reads gas/smoke sensor levels in real time and transmits readings over Wi-Fi.
+- **Cloud Alerting (Blynk Cloud):** Displays live telemetry status and triggers instant threshold-based hazard notifications when gas levels cross safe limits.
+- **Local Voice Assistant (Raspberry Pi 4 + Python + OpenAI API):** Handles spoken user questions and responds verbally with step-by-step lab SOP guidance across three languages (*English, Hindi, and Marathi*) so students and technicians can get help hands-free.
+
+## Key Engineering Highlights
+
+- **Real-time hazard visibility:** Replaced passive manual checks with continuous cloud-connected gas monitoring.
+- **Accessible multilingual UX:** Lowered language barriers in engineering labs by supporting English, Hindi, and Marathi SOP prompts.
+- **Bridging hardware & data:** Connected embedded sensor workflows (`Raspberry Pi 4`, `ESP8266`) directly to cloud telemetry and Python API orchestration—building the same analytical habits around clean telemetry, thresholds, and root-cause alerting used in operational analytics.
+
+## Stack
+
+- **Hardware:** Raspberry Pi 4, ESP8266, MQ-2 Gas Sensor
+- **Software & Cloud:** Python, OpenAI API, Blynk Cloud

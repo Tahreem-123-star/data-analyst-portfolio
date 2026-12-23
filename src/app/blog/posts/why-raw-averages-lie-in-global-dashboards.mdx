@@ -1,0 +1,26 @@
+---
+title: "Why Raw Averages Lie in Dashboards"
+subtitle: "Data quality lessons on currency mixing, outliers, and verifying summary slides against source SQL"
+summary: "Three real checks that protect dashboard credibility before numbers ever reach a stakeholder deck."
+image: "/images/projects/airbnb/cover.jpg"
+publishedAt: "2026-08-25"
+tag: "Data Quality"
+---
+
+A clean Power BI chart can look authoritative even when the underlying math is quietly distorted. Working through real datasets taught me three fast sanity checks before publishing any KPI.
+
+## 1. Check Units Before Comparing Across Regions
+
+In the [Global Airbnb Performance Dashboard](/work/global-airbnb-performance-dashboard), raw listing prices appear as a single `price` column across 10 cities. Checking the data dictionary revealed a critical nuance: **prices are recorded in each country's local currency** (Thai Baht, Mexican Peso, South African Rand, HKD, USD, EUR).
+
+Raw averages can illustrate the source dataset for exploration, but any real cross-city pricing recommendation **must** join an exchange-rate table to normalize everything to one currency first.
+
+## 2. Hunt for Outliers Hidden Inside Aggregates
+
+While reviewing 5.37M Airbnb reviews, **86.5%** of reviewers posted exactly once—yet a single `reviewer_id` accounted for **283 reviews**, including two Bangkok listings on the same day. Flagging heavy tails prevents one anomalous user or bot account from skewing customer retention metrics.
+
+## 3. Reconcile Presentation Slides Against SQL Output
+
+During the [Customer Shopping Behavior Analysis](/work/customer-shopping-behavior-analysis) project, I compared an AI-drafted summary deck against the real SQL query outputs and Power BI report. The drafted deck contained plausible-sounding—yet completely wrong—claims (for example, reversing male vs female revenue and inflating subscriber spend).
+
+**Rule of thumb:** Never cite a metric from a slide deck until you have verified it against the exact `GROUP BY` output or live DAX measure. Skepticism toward clean numbers is one of a Data Analyst's strongest skills.

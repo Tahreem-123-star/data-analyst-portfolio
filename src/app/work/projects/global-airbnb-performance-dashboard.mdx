@@ -1,0 +1,110 @@
+---
+title: "Global Airbnb Performance Dashboard"
+publishedAt: "2026-08-20"
+summary: "Modeled 279,712 listings and 5.37M reviews across 10 global cities in Power BI with bidirectional relationships, Pareto market-share visuals, bookmark toggling, and host trust analytics."
+related:
+  - "why-raw-averages-lie-in-global-dashboards"
+  - "building-end-to-end-data-pipelines-python-sql-powerbi"
+images:
+  - "/images/projects/airbnb/cover.jpg"
+team:
+  - name: "Mohammed Tahirim Mulla"
+    role: "Data Analyst"
+    avatar: "/images/avatar.jpg"
+    linkedIn: "https://www.linkedin.com/in/mohammed-tahirim-mulla"
+---
+
+## Overview
+
+Built a **3-page interactive Power BI executive report** analyzing Airbnb supply growth, city concentration, pricing behavior, seasonal demand, and host verification across **10 global cities** from November 2008 through March 2021.
+
+<MetricGrid items={[
+  { label: "Total Listings", value: "279,712", note: "144 property types" },
+  { label: "Total Reviews", value: "5.37M", note: "5,373,143 activity rows" },
+  { label: "Global Cities", value: "10", note: "182,024 unique hosts" },
+  { label: "Top 3 Share", value: "48.4%", note: "Paris, NYC & Sydney" }
+]} />
+
+## Data Architecture
+
+Two core tables were connected on `listing_id` using a **Many-to-One bidirectional relationship** so slicers and bookmark states cleanly filter both property attributes and review timestamps:
+
+- **Listings table (33 columns):** identifiers, host verification & response signals, geography (`city`, `neighbourhood`, `latitude`/`longitude`), room & property types, pricing, and 7 rating metrics (`review_scores_rating` plus 6 sub-scores).
+- **Reviews table (4 columns):** `listing_id`, `review_id`, `date`, and `reviewer_id`, used as a booking/activity proxy because the raw dataset does not include a reservations table.
+
+## Page 1 — Growth & Business Lifecycle (2008–2021)
+
+Tracking new listings by `host_since` year surfaces six distinct lifecycle phases across Airbnb's expansion:
+
+1. **Introduction (2008–2011):** Early-stage adoption leading up to the 2011 inflection point.
+2. **Growth (2011–2014):** Rapid supply expansion across Entire Place (`182,005`) and Private Room (`86,988`).
+3. **Maturity Peak (2015):** All-time high in new listings onboarded.
+4. **Regulatory Correction (2016–2017):** Tighter local city regulations cooled new listing supply even as Airbnb achieved profitability.
+5. **Reinvention (2018–2019):** Hotel rooms (`5,857`) expanded and pre-pandemic momentum returned.
+6. **COVID-19 Shock (2019–2021):** Pandemic travel restrictions caused a sharp drop in new supply.
+
+## Page 2 — Market Share (Pareto) & City Ratings
+
+**Paris, New York, and Sydney** account for **48.4% of total listings** and roughly **59% of reviews**. A Power BI **bookmark switcher** lets stakeholders toggle directly between overall city ratings and a detailed 5-metric heatmap (*Accuracy, Cleanliness, Communication, Location, Value*).
+
+<BarChartCard
+  title="Listings Distribution by Global City"
+  subtitle="Top 3 cities drive nearly half (48.4%) of platform supply across 279,712 listings"
+  items={[
+    { label: "Paris", value: 64690, display: "64,690 · 23.1%", highlight: true },
+    { label: "New York", value: 37012, display: "37,012 · 13.2%", highlight: true },
+    { label: "Sydney", value: 33630, display: "33,630 · 12.0%", highlight: true },
+    { label: "Rome", value: 27647, display: "27,647 · 9.9%" },
+    { label: "Rio de Janeiro", value: 26615, display: "26,615 · 9.5%" },
+    { label: "Istanbul", value: 24519, display: "24,519 · 8.8%" },
+    { label: "Mexico City", value: 20065, display: "20,065 · 7.2%" },
+    { label: "Bangkok", value: 19361, display: "19,361 · 6.9%" },
+    { label: "Cape Town", value: 19086, display: "19,086 · 6.8%" },
+    { label: "Hong Kong", value: 7087, display: "7,087 · 2.5%" }
+  ]}
+/>
+
+- **Highest-rated cities:** Mexico City (`9.6–9.8` across sub-scores) and Rio de Janeiro (`9.3–9.8`).
+- **Lowest-rated cities:** Hong Kong and Istanbul, with **Cleanliness** and **Value** consistently lagging across markets.
+
+## Page 3 — Reviewer Frequency, Seasonality & Host Trust
+
+A ribbon seasonality chart tracks monthly review share (Jan–Dec), highlighting European summer peaks in **Paris and Rome (April–August)** versus holiday peaks in **New York (November–December)**.
+
+<StackedShareBar
+  title="Host Verification & Trust Matrix"
+  subtitle="Profile picture availability combined with identity verification status"
+  segments={[
+    { label: "Profile Pic + Verified", value: 66.9, display: "66.9%", tone: "brand" },
+    { label: "Profile Pic Only", value: 32.6, display: "32.6%", tone: "neutral" },
+    { label: "No Pic (Verified / Unverified)", value: 0.4, display: "0.4%", tone: "muted" }
+  ]}
+  caption="99.7% of hosts provide at least one trust signal; anonymous unverified hosts represent just 0.3% of the marketplace."
+/>
+
+- **One-time reviewers dominate:** **86.5%** of reviewers post only once, **96.6%** post 2 or fewer reviews, and **98.8%** post 3 or fewer.
+- **Anomaly detection:** One outlier `reviewer_id` logged **283 reviews** (including two Bangkok listings on the same day, Oct 13, 2020), flagging potential data duplication or bot activity for downstream cleaning.
+
+<AccordionGroup items={[
+  {
+    title: "Data Quality & Production Improvement Note (Currency Normalization)",
+    content: (
+      <>
+        In the source data dictionary, listing prices are stored in each country&apos;s local currency
+        (e.g., Thai Baht, Mexican Peso, South African Rand, HKD). Raw averages are shown for exploratory
+        parity with the dataset; in a production deployment, joining a daily FX conversion dimension
+        table would normalize every market to USD before cross-city price comparisons.
+      </>
+    )
+  },
+  {
+    title: "Tools & Techniques Used",
+    content: (
+      <>
+        Power BI Desktop, Power Query transformations, Many-to-One bidirectional data modeling,
+        DAX cumulative Pareto percentages, dynamic bookmarks, conditional formatting heatmaps, and
+        ribbon seasonality charts.
+      </>
+    )
+  }
+]} />
