@@ -1,5 +1,7 @@
 # Mohammed Tahirim Mulla — Data Analyst Portfolio
 
+**[Live Portfolio → data-analyst-portfolio-pi-three.vercel.app](https://data-analyst-portfolio-pi-three.vercel.app)**
+
 Personal portfolio website showcasing end-to-end data analytics case studies, SQL problem-solving, interactive Power BI modeling, technical notes, and verified certifications.
 
 Built with **Next.js 16**, **React 19**, **TypeScript**, **MDX**, and **[Once UI](https://once-ui.com/)** (customized from [Magic Portfolio](https://github.com/once-ui-system/magic-portfolio)).

@@ -17,8 +17,8 @@ import { home, person, social } from "./content";
 import { aesthetics, type AestheticName } from "./aesthetics";
 import { aiSearchBots, aiTrainingBots } from "./aiCrawlers";
 
-// IMPORTANT: Replace with your own domain address after deploying - used for SEO & schema
-const baseURL: string = "https://mohammed-tahirim-mulla.vercel.app";
+// Live production URL - used for SEO meta tags, OG images, sitemap, RSS, and schema
+const baseURL: string = "https://data-analyst-portfolio-pi-three.vercel.app";
 
 const routes: RoutesConfig = {
   "/": true,
